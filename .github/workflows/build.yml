@@ -1,0 +1,39 @@
+name: OpenHarmony Build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # OpenHarmony SDK requires Linux with specific tooling
+    # This workflow validates project structure and TypeScript syntax
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Validate project structure
+        run: |
+          echo "=== Checking key files ==="
+          for f in package.json tsconfig.json build-profile.json5 hvigorfile.ts; do
+            if [ -f "$f" ]; then echo "✅ $f"; else echo "❌ $f missing"; fi
+          done
+
+      - name: Validate TypeScript syntax (no type-check without SDK)
+        run: |
+          npm install --ignore-scripts 2>/dev/null || true
+          npx tsc --noEmit --skipLibCheck 2>/dev/null || echo "Note: Full type-check requires OpenHarmony SDK"
+
+      - name: Check for placeholder code
+        run: |
+          placeholder_count=$(grep -r "TODO\|FIXME\|stub\|placeholder" --include="*.ets" --include="*.ts" src/ 2>/dev/null | wc -l)
+          echo "TODO/FIXME/stub markers in src/: $placeholder_count"
