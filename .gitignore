@@ -1,8 +1,7 @@
 # 通用构建配置
 build_profile.json5
 
-# 依赖配置
-oh-package.json5
+# 依赖配置（oh-package.json5 是工程依赖清单，必须入库，勿忽略）
 
 # 节点模块
 node_modules/

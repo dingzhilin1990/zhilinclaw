@@ -1,0 +1,13 @@
+{
+  "license": "Apache-2.0",
+  "devDependencies": {
+    "@ohos/hvigor-ohos-plugin": "^4.0.0",
+    "@ohos/hvigor": "^4.0.0"
+  },
+  "author": "zhilinclaw team",
+  "name": "zhilinclaw",
+  "description": "本地优先的 AI 助手框架 - Local-First AI Assistant",
+  "main": "",
+  "version": "1.0.0",
+  "dependencies": {}
+}
