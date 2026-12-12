@@ -1,4 +1,4 @@
-name: OpenHarmony Build
+name: OpenHarmony Structure Check
 
 on:
   push:
@@ -9,8 +9,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # OpenHarmony SDK requires Linux with specific tooling
-    # This workflow validates project structure and TypeScript syntax
+    # ArkTS 依赖 OpenHarmony SDK/hvigor，CI 不做 HAP 构建；
+    # 这里校验工程结构与源码语法，避免"仓库结构损坏却没人发现"。
 
     steps:
       - uses: actions/checkout@v4
@@ -19,21 +19,40 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "20"
-          cache: "npm"
+          # 无 package-lock.json，不能开 cache:npm（setup-node 会直接失败）
 
       - name: Validate project structure
         run: |
           echo "=== Checking key files ==="
-          for f in package.json tsconfig.json build-profile.json5 hvigorfile.ts; do
-            if [ -f "$f" ]; then echo "✅ $f"; else echo "❌ $f missing"; fi
+          missing=0
+          for f in package.json tsconfig.json build-profile.json5 hvigorfile.ts oh-package.json5; do
+            if [ -f "$f" ]; then echo "OK $f"; else echo "MISSING $f"; missing=$((missing+1)); fi
           done
+          n=$(find src examples -name '*.ets' 2>/dev/null | wc -l)
+          echo "ArkTS sources: $n"
+          [ "$n" -ge 30 ] || { echo "Too few .ets sources"; missing=$((missing+1)); }
+          [ "$missing" -eq 0 ] || exit 1
 
-      - name: Validate TypeScript syntax (no type-check without SDK)
+      - name: Validate JSON manifests
         run: |
-          npm install --ignore-scripts 2>/dev/null || true
-          npx tsc --noEmit --skipLibCheck 2>/dev/null || echo "Note: Full type-check requires OpenHarmony SDK"
+          node -e '
+          const fs=require("fs");
+          for (const f of ["package.json","tsconfig.json","oh-package.json5"]) {
+            if (f.endsWith("json5")) continue;
+            JSON.parse(fs.readFileSync(f,"utf8"));
+            console.log("OK",f);
+          }
+          const p=JSON.parse(fs.readFileSync("package.json","utf8"));
+          if (!p.name || !p.version || !p.scripts) { console.error("package.json incomplete"); process.exit(1); }
+          '
+
+      - name: Validate ArkTS/TS syntax
+        run: |
+          npm install --no-save --ignore-scripts typescript@5.9.3
+          node scripts/check-syntax.cjs
 
       - name: Check for placeholder code
         run: |
-          placeholder_count=$(grep -r "TODO\|FIXME\|stub\|placeholder" --include="*.ets" --include="*.ts" src/ 2>/dev/null | wc -l)
+          placeholder_count=$(grep -rE "TODO|FIXME|throw new Error\(.not implemented|// stub" --include="*.ets" --include="*.ts" src/ 2>/dev/null | wc -l)
           echo "TODO/FIXME/stub markers in src/: $placeholder_count"
+          echo "Info only - not a failure"
